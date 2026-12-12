@@ -1,0 +1,63 @@
+# night-chart-v3 - nonstop watcher for TDS GA6 Q2, running on GitHub's servers.
+# Changelog: v3 - each run queues its own successor at the start (relay), because
+#                 GitHub's cron schedule is best-effort and did not fire in v2.
+#            v2 - long-running watch (~5h40m per run), cron every 30 min.
+# The successor waits in the concurrency queue and starts as soon as this run
+# ends, so there is no gap. The chain stops once the best score is 1.
+# To stop it completely: Actions tab > night-chart-v3 > "..." > Disable workflow.
+# Needs the repo secret GA6_STATUS_URL. Free for public repos.
+name: night-chart-v3
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"   # backup only; the relay below is what keeps it going
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: night-chart-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GA6_STATUS_URL: ${{ secrets.GA6_STATUS_URL }}
+      NIGHT_RUNS_DIR: /tmp/night-runs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: Check status
+        id: s
+        continue-on-error: true
+        run: uv run agent/night_agent_v2.py status --github-output
+      - name: Queue the next run (relay)
+        if: steps.s.outputs.full != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run night-chart-v3.yml --ref "${{ github.ref_name }}"
+      - name: Install Chromium
+        if: steps.s.outputs.full != 'true'
+        run: uv run agent/night_agent_v2.py install-browser
+      - name: Watch
+        if: steps.s.outputs.full != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          uv run agent/night_agent_v2.py watch --max-minutes 340
+      - name: Keep captured pages for debugging
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: night-runs-${{ github.run_id }}
+          path: |
+            /tmp/night-runs
+            !/tmp/night-runs/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7
