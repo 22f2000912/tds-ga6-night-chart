@@ -12,4 +12,4 @@
 See `extract.txt` for the full extraction script and how to reproduce.
 No sign-in links, tokens or emails are stored in this repository.
 
-Last run: 2026-12-17 20:22:14 IST  -  candidate source: `test-publish`
+Last run: 2026-12-18 01:44:02 IST  -  candidate source: `script-json:$.points[*].image`

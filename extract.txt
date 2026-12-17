@@ -10,7 +10,7 @@ The agent opens the chart, reads the series data, builds candidate
 its commit permalink. If the grader reports wrong values it tries the next
 candidate while the window is open.
 
-This run used candidate source: test-publish
+This run used candidate source: script-json:$.points[*].image
 
 ----------------------------------------------------------------- script
 #!/usr/bin/env python3
